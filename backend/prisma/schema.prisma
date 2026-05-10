@@ -1,0 +1,178 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id               Int       @id @default(autoincrement())
+  nome             String
+  email            String    @unique
+  senha            String
+  perfil           String    @default("operador") // admin, operador
+  ativo            Boolean   @default(true)
+  criadoEm         DateTime  @default(now())
+  atualizadoEm     DateTime  @updatedAt
+
+  caixasAbertos    Caixa[]   @relation("UsuarioAbertura")
+  caixasFechados   Caixa[]   @relation("UsuarioFechamento")
+  vendas           Venda[]
+  movimentacoes    MovimentacaoEstoque[]
+}
+
+model Categoria {
+  id          Int       @id @default(autoincrement())
+  nome        String
+  descricao   String?
+  ativo       Boolean   @default(true)
+
+  produtos    Produto[]
+}
+
+model Produto {
+  id              Int       @id @default(autoincrement())
+  nome            String
+  descricao       String?
+  codigoBarras    String?
+  categoriaId     Int
+  categoria       Categoria @relation(fields: [categoriaId], references: [id])
+  tipoVenda       String    @default("UNIDADE") // UNIDADE, KG, LITRO
+  precoVenda      Float
+  precoCusto      Float?
+  estoqueAtual    Float     @default(0)
+  estoqueMinimo   Float     @default(0)
+  controlaEstoque Boolean   @default(true)
+  ativo           Boolean   @default(true)
+  imagemUrl       String?
+  criadoEm        DateTime  @default(now())
+  atualizadoEm    DateTime  @updatedAt
+
+  itensVenda      ItemVenda[]
+  movimentacoes   MovimentacaoEstoque[]
+  itensPedido     ItemPedido[]
+}
+
+model Cliente {
+  id          Int       @id @default(autoincrement())
+  nome        String
+  telefone    String?
+  email       String?
+  documento   String?
+  endereco    String?
+  ativo       Boolean   @default(true)
+
+  vendas      Venda[]
+}
+
+model Caixa {
+  id                  Int       @id @default(autoincrement())
+  usuarioAberturaId   Int
+  usuarioAbertura     Usuario   @relation("UsuarioAbertura", fields: [usuarioAberturaId], references: [id])
+  usuarioFechamentoId Int?
+  usuarioFechamento   Usuario?  @relation("UsuarioFechamento", fields: [usuarioFechamentoId], references: [id])
+  valorInicial        Float
+  valorFinalInformado Float?
+  valorCalculado      Float?
+  diferenca           Float?
+  status              String    @default("ABERTO") // ABERTO, FECHADO
+  abertoEm            DateTime  @default(now())
+  fechadoEm           DateTime?
+
+  vendas              Venda[]
+}
+
+model Venda {
+  id              Int       @id @default(autoincrement())
+  numeroVenda     String    @unique
+  caixaId         Int
+  caixa           Caixa     @relation(fields: [caixaId], references: [id])
+  usuarioId       Int
+  usuario         Usuario   @relation(fields: [usuarioId], references: [id])
+  clienteId       Int?
+  cliente         Cliente?  @relation(fields: [clienteId], references: [id])
+  subtotal        Float
+  desconto        Float     @default(0)
+  total           Float
+  status          String    @default("FINALIZADA") // FINALIZADA, CANCELADA
+  formaPagamento  String    // DINHEIRO, PIX, CARTAO_CREDITO, CARTAO_DEBITO, FIADO, OUTRO
+  criadoEm        DateTime  @default(now())
+  canceladoEm     DateTime?
+
+  itens           ItemVenda[]
+}
+
+model ItemVenda {
+  id            Int       @id @default(autoincrement())
+  vendaId       Int
+  venda         Venda     @relation(fields: [vendaId], references: [id])
+  produtoId     Int
+  produto       Produto   @relation(fields: [produtoId], references: [id])
+  nomeProduto   String
+  quantidade    Float
+  precoUnitario Float
+  totalItem     Float
+  tipoVenda     String    // UNIDADE, KG, LITRO
+}
+
+model MovimentacaoEstoque {
+  id            Int       @id @default(autoincrement())
+  produtoId     Int
+  produto       Produto   @relation(fields: [produtoId], references: [id])
+  tipo          String    // ENTRADA, SAIDA, AJUSTE, CANCELAMENTO
+  quantidade    Float
+  motivo        String?
+  usuarioId     Int
+  usuario       Usuario   @relation(fields: [usuarioId], references: [id])
+  criadoEm      DateTime  @default(now())
+}
+
+model Configuracao {
+  id                      Int     @id @default(autoincrement())
+  nomeEstabelecimento     String
+  cnpj                    String?
+  telefone                String?
+  endereco                String?
+  mensagemCupom           String?
+  usaControleEstoque      Boolean @default(true)
+  permiteVendaSemEstoque  Boolean @default(false)
+}
+
+model Mesa {
+  id          Int      @id @default(autoincrement())
+  numero      String   @unique
+  capacidade  Int?
+  status      String   @default("LIVRE") // LIVRE, OCUPADA
+  ativo       Boolean  @default(true)
+  criadoEm    DateTime @default(now())
+  
+  pedidos     Pedido[]
+}
+
+model Pedido {
+  id          Int      @id @default(autoincrement())
+  mesaId      Int
+  mesa        Mesa     @relation(fields: [mesaId], references: [id])
+  status      String   @default("ABERTO") // ABERTO, FECHADO, CANCELADO
+  subtotal    Float    @default(0)
+  criadoEm    DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  
+  itens       ItemPedido[]
+}
+
+model ItemPedido {
+  id            Int      @id @default(autoincrement())
+  pedidoId      Int
+  pedido        Pedido   @relation(fields: [pedidoId], references: [id])
+  produtoId     Int
+  produto       Produto  @relation(fields: [produtoId], references: [id])
+  quantidade    Float
+  observacao    String?
+  precoUnitario Float
+  totalItem     Float
+  criadoEm      DateTime @default(now())
+}
